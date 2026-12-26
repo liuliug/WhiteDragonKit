@@ -1,0 +1,15 @@
+**/build/
+.gradle/
+.kotlin/
+.idea/
+*.iml
+local.properties
+*.jks
+*.keystore
+.env
+.env.*
+*.hprof
+captures/
+/交付/
+/docs/project-summary.md
+.externalNativeBuild/

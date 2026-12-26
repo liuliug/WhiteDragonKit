@@ -1,0 +1,12 @@
+<resources>
+    <string name="default_endpoint" translatable="false">https://api.deepseek.com/chat/completions</string>
+    <string name="default_model" translatable="false">deepseek-flash</string>
+    <style name="DragonTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#6951BA</item>
+        <item name="android:windowBackground">#F8F7FC</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F8F7FC</item>
+        <item name="android:navigationBarColor">#302946</item>
+    </style>
+</resources>
