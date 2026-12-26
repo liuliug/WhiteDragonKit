@@ -24,3 +24,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "WhiteDragonKit"
 include ':core', ':android', ':sample'
+include ':jvm-example'
+project(':jvm-example').projectDir = file('examples/jvm')

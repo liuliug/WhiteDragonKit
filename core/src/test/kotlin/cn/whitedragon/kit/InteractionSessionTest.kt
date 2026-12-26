@@ -201,6 +201,72 @@ class InteractionSessionTest {
         assertEquals(state, rig.observedState())
     }
 
+    @Test fun replacementRejectsAllLateAdaptersFromTheSameTurnAndFinishes() {
+        val rig = Rig()
+        val old = rig.startSpeech("[mood:angry]旧的第一句。旧的第二句。")
+        val oldModel = rig.requests.single().callback
+        val oldSynth = rig.syntheses.single().callback
+        val oldClip = rig.ready()
+        val oldPlayer = rig.players.single().callback
+        oldPlayer.progress(12, .4f)
+        rig.loop.drain()
+
+        oldModel.delta(1, "已入队的旧文字。")
+        oldPlayer.progress(20, .8f)
+        val fresh = rig.session.send("换一个问题")
+        rig.requests.last().callback.apply {
+            delta(0, "[mood:happy]新回答。")
+            completed(1)
+        }
+        rig.loop.drain()
+        val freshClip = rig.ready()
+        val freshPlayer = rig.players.last().callback
+        freshPlayer.progress(15, .3f)
+        rig.loop.drain()
+        assertEquals(1, oldClip.closes)
+        assertEquals(listOf(old), rig.events.filter { it.signal == Signal.Cancelled }.map { it.turn })
+        assertTrue(rig.session.isCurrent(fresh))
+        assertEquals(Signal.Playing(1, LipMode.RMS), rig.signals.last())
+        val beforeLateCallbacks = rig.observedState()
+
+        // Keep the real runtime callbacks after cancel and deliver them from a worker
+        // that has already captured them, while the replacement is in playback.
+        val lateClip = Clip()
+        val callbackError = AtomicReference<Throwable?>()
+        thread {
+            callbackError.set(runCatching {
+                oldModel.delta(2, "[mood:sleepy]迟到的旧文字。")
+                oldModel.completed(3)
+                oldModel.failed(Fault.NETWORK)
+                oldSynth.ready(lateClip)
+                oldSynth.failed(Fault.SYNTHESIS)
+                oldPlayer.progress(500, .99f)
+                oldPlayer.ended()
+                oldPlayer.failed(Fault.PLAYBACK)
+            }.exceptionOrNull())
+        }.join()
+        assertEquals(null, callbackError.get())
+        rig.loop.drain()
+
+        assertEquals(beforeLateCallbacks, rig.observedState())
+        assertEquals(1, lateClip.closes)
+        assertEquals(0, freshClip.closes)
+        assertEquals(listOf("旧的第一句。", "新回答。"), rig.played.map { it.text })
+        assertEquals(fresh to Mood.HAPPY, rig.expressions.last())
+        freshPlayer.progress(30, .5f)
+        freshPlayer.ended()
+        rig.loop.drain()
+
+        val freshEvents = rig.events.filter { it.turn == fresh }
+        assertEquals("新回答。", freshEvents.mapNotNull { (it.signal as? Signal.Text)?.value }.joinToString(""))
+        assertEquals(listOf(Signal.Played(1), Signal.Finished), freshEvents.takeLast(2).map { it.signal })
+        assertEquals(Phase.COMPLETED, freshEvents.last().phase)
+        assertEquals(1, freshClip.closes)
+        assertFalse(rig.session.isCurrent(fresh))
+        assertEquals(0, rig.loop.pending)
+        rig.session.close()
+    }
+
     @Test fun burstOfTurnsDropsInFlightWorkAndSerializesWorkerCallbacks() {
         val rig = Rig()
         val turns = List(30) {

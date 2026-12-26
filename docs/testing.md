@@ -58,6 +58,14 @@ INSTRUMENTATION_CODE: -1
 
 另外在模拟器上检查了横竖布局、中文离线服务缺失提示、前台悬浮启动、拖动、轻点播放与打断、长按移除、撤销权限后服务退出。悬浮权限通过模拟器 AppOps 临时设置并恢复为 default，系统授权页面人工路径待验。仪器测试验证播放器进度和线程退出，未测量扬声器输出。
 
+## 位置记忆与会话替换复测
+
+- MuMu Android 12、API 32、x86_64 上，从设置启动示例悬浮窗。拖动并长按关闭，重新开启后窗口仍在相同坐标。通知栏「回到原位」恢复默认位置。测试用悬浮权限已恢复为系统默认值。
+- 在同一模拟器上锁定屏幕方向，以横屏拖动后切换到竖屏再转回。悬浮窗随可移动区域换位，转回后与旋转前的窗口坐标一致。测试完成后恢复了实例原有方向设置。
+- 横屏和竖屏各运行一次本页所列的 `SmokeInstrumentation`，两次均得到三条子测试 PASS、`PASS WhiteDragonKit sample` 和 `INSTRUMENTATION_CODE: -1`。
+- 新增 `replacementRejectsAllLateAdaptersFromTheSameTurnAndFinishes`。旧轮仍有待执行文本和播放回调，新轮已开始播放后，工作线程继续向旧轮投递文本、语音和播放回调。验证旧轮不再写入状态、迟到音频被释放、新轮正常结束。当前 :core 21 项、:android 11 项 JVM 测试通过。
+- `./gradlew :jvm-example:run` 只用核心库、模拟时钟、模拟模型和模拟播放演示换轮。输出第一轮取消、第二轮正常完成。示例 Debug 可构建且 `lintDebug` 通过。
+
 ## 单次模拟观测
 
 [播放界面](images/demo.png)与[完成时的调试面板](images/diagnostics.png)来自同一轮「讲个故事」，竖屏 900 × 1600、400 dpi，Debug、MockModel.NORMAL、ToneSpeech、AndroidPlayer。样本数 1，使用 Android elapsedRealtime 单调时钟，从创建本轮起算。首段非控制正文为 715 ms，首次观察到播放头前进为 1249 ms，三段播完并复位为 7972 ms。包含预设延时、主线程调度、模拟音节生成和播放器准备。该样本仅供核对事件链与读数定义，不能推断真实推理速度、中文合成耗时或实际声学延迟。

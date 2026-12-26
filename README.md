@@ -39,11 +39,11 @@ macOS / Linux 用 `./gradlew`，ADB 使用 `"$ANDROID_HOME/platform-tools/adb"`�
 
 ## 验证范围
 
-31 项 JVM 测试通过。Android 12 系列 MuMu（API 32）上已跑通模拟播放、打断换轮、错误恢复和页面重建，检查了悬浮交互。当前环境缺少中文语音服务，已测试缺失提示。远端模型仅做本地传输替身测试。尚待真实密钥、离线中文音色、Android 16 和物理设备验收。模拟音节没有语言内容，RMS 只用于嘴部开合。示例按单轮发送，不保存长期对话。详见[测试报告](docs/testing.md)。
+32 项 JVM 测试通过。Android 12 系列 MuMu（API 32）横竖屏均跑通模拟播放、打断换轮、错误恢复和页面重建，也验证了悬浮位置恢复与复位。当前环境缺少中文语音服务，已测试缺失提示。远端模型仅做本地传输替身测试。尚待真实密钥、离线中文音色、Android 16 和物理设备验收。模拟音节没有语言内容，RMS 只用于嘴部开合。示例按单轮发送，不保存长期对话。详见[测试报告](docs/testing.md)。
 
 ## 开发与维护
 
-- [快速接入及可运行的模型替换例子](docs/quickstart.md) · [真实模型配置](docs/model.md)
+- [宿主接入与验收清单](docs/integration.md) · [快速接入及可运行的模型替换例子](docs/quickstart.md) · [真实模型配置](docs/model.md)
 - [事件、线程、取消与资源所有权](docs/runtime.md) · [可重复演示](docs/demo.md)
 - [贡献方式](CONTRIBUTING.md) · [实际变更](CHANGELOG.md) · [开发进度](docs/progress.md) · [后续计划](docs/roadmap.md)
 

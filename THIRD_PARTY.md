@@ -17,6 +17,10 @@
 
 原工程中的小赖字体及其 OFL、角色图片、Live2D 模型和二进制库、配音、签名文件均未随本项目分发。若将来引入这些内容，逐项核实许可并随附归属。旧宿主的实际迁移仍待完成。
 
+## 悬浮窗交互参考
+
+示例通知栏的「回到原位」参考 [dsh-pet-android 的长按菜单](https://github.com/kyo615/dsh-pet-android/blob/d64157fdb2bf5a5b93ceb1b374a1c8a6378a4156/README.md#特性)。WhiteDragonKit 使用现有 Kotlin 悬浮服务独立实现位置记忆与复位。上游授权分别覆盖 MIT 代码与有使用限制的素材，本仓库仅链接上游说明。[上游授权记录](https://github.com/kyo615/dsh-pet-android/blob/d64157fdb2bf5a5b93ceb1b374a1c8a6378a4156/NOTICE.md)
+
 ## 工具与依赖
 
 版本从 Gradle 配置、实际解析结果与 Maven POM 核对。工具链沿用原工程已验证的版本，生产适配器仅用 Android 平台和 Kotlin 标准库。
