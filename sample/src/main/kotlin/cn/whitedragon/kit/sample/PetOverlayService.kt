@@ -51,6 +51,7 @@ class PetOverlayService : Service() {
     companion object {
         private const val CHANNEL = "dragon_overlay"
         private const val STOP = "cn.whitedragon.kit.sample.CLOSE_OVERLAY"
+        private const val RESET_POSITION = "cn.whitedragon.kit.sample.RESET_OVERLAY_POSITION"
         private const val NOTIFICATION = 101
 
         fun start(context: Context) {
@@ -72,6 +73,10 @@ class PetOverlayService : Service() {
     private var speaking = false
     private var listening = false
     private var closing = false
+    private var preferredWidth = 0
+    private var preferredHeight = 0
+    private val overlaySettings by lazy { getSharedPreferences("sample_overlay", MODE_PRIVATE) }
+    private var position = OverlayPosition.Default
 
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -84,6 +89,16 @@ class PetOverlayService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == STOP || closing) {
             shutdown()
+            return START_NOT_STICKY
+        }
+        if (intent?.action == RESET_POSITION) {
+            if (panel != null) {
+                position = OverlayPosition.Default
+                overlaySettings.edit().remove("x").remove("y").apply()
+                placeSavedPosition()
+            } else {
+                stopSelf()
+            }
             return START_NOT_STICKY
         }
         if (panel != null) return START_NOT_STICKY
@@ -120,6 +135,8 @@ class PetOverlayService : Service() {
             PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 1,
             Intent(this, PetOverlayService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
+        val reset = PendingIntent.getService(this, 2,
+            Intent(this, PetOverlayService::class.java).setAction(RESET_POSITION), PendingIntent.FLAG_IMMUTABLE)
         val icon = Icon.createWithResource(this, R.drawable.ic_dragon)
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(icon)
@@ -127,6 +144,7 @@ class PetOverlayService : Service() {
             .setContentText("轻点说话或打断，拖动移位，长按关闭")
             .setContentIntent(open)
             .setOngoing(true)
+            .addAction(Notification.Action.Builder(icon, "回到原位", reset).build())
             .addAction(Notification.Action.Builder(icon, "关闭桌宠", stop).build())
             .build()
     }
@@ -141,6 +159,12 @@ class PetOverlayService : Service() {
         val density = host.resources.displayMetrics.density
         val width = (148 * density).roundToInt()
         val bubbleHeight = (46 * density).roundToInt()
+        preferredWidth = width
+        preferredHeight = width + bubbleHeight
+        position = OverlayPosition(
+            overlaySettings.getFloat("x", OverlayPosition.Default.x),
+            overlaySettings.getFloat("y", OverlayPosition.Default.y)
+        )
         val dragon = DragonView(host).apply { transparentStage = true }
         val bubble = TextView(host).apply {
             text = "轻点说话 · 长按关闭"
@@ -166,6 +190,7 @@ class PetOverlayService : Service() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.TOP or Gravity.START
+            setTitle("WhiteDragonKit/Pet")
             if (Build.VERSION.SDK_INT >= 30) {
                 flags = flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                 setFitInsetsTypes(0)
@@ -173,7 +198,7 @@ class PetOverlayService : Service() {
             }
         }
         measureScreen()
-        place(safe.right - width, safe.centerY() - layout.height / 2)
+        placeSavedPosition()
         installGestures(root)
         windows.addView(root, layout)
         panel = root
@@ -218,22 +243,46 @@ class PetOverlayService : Service() {
             shutdown()
             true
         }
+        var dragged = false
         val gestures = GestureDetector(root.context, object : GestureDetector.SimpleOnGestureListener() {
             private var x = 0f
             private var y = 0f
             override fun onDown(e: MotionEvent): Boolean {
+                dragged = false
                 x = layout.x - e.rawX
                 y = layout.y - e.rawY
                 return true
             }
             override fun onScroll(e1: MotionEvent?, e2: MotionEvent, distanceX: Float, distanceY: Float): Boolean {
+                dragged = true
                 place((x + e2.rawX).roundToInt(), (y + e2.rawY).roundToInt())
                 return true
             }
             override fun onSingleTapUp(e: MotionEvent): Boolean = root.performClick()
             override fun onLongPress(e: MotionEvent) { root.performLongClick() }
         })
-        root.setOnTouchListener { _, event -> gestures.onTouchEvent(event) }
+        root.setOnTouchListener { _, event ->
+            val handled = gestures.onTouchEvent(event)
+            if (!dragged || closing) {
+                handled
+            } else when (event.actionMasked) {
+                MotionEvent.ACTION_UP -> {
+                    dragged = false
+                    position = OverlayPosition(
+                        OverlayPosition.fraction(layout.x, safe.left, safe.width() - layout.width, position.x),
+                        OverlayPosition.fraction(layout.y, safe.top, safe.height() - layout.height, position.y)
+                    )
+                    overlaySettings.edit().putFloat("x", position.x).putFloat("y", position.y).apply()
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    dragged = false
+                    placeSavedPosition()
+                    true
+                }
+                else -> handled
+            }
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -251,8 +300,15 @@ class PetOverlayService : Service() {
             safe.set(0, 0, size.x, size.y)
         }
         check(!safe.isEmpty)
-        layout.width = minOf(layout.width, safe.width())
-        layout.height = minOf(layout.height, safe.height())
+        layout.width = minOf(preferredWidth, safe.width())
+        layout.height = minOf(preferredHeight, safe.height())
+    }
+
+    private fun placeSavedPosition() {
+        place(
+            OverlayPosition.coordinate(position.x, safe.left, safe.width() - layout.width, OverlayPosition.Default.x),
+            OverlayPosition.coordinate(position.y, safe.top, safe.height() - layout.height, OverlayPosition.Default.y)
+        )
     }
 
     private fun place(x: Int, y: Int) {
@@ -271,7 +327,7 @@ class PetOverlayService : Service() {
         if (panel == null) return
         try {
             measureScreen()
-            place(layout.x, layout.y)
+            placeSavedPosition()
         } catch (_: RuntimeException) {
             shutdown()
         }
